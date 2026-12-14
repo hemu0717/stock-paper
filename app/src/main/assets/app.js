@@ -46,8 +46,11 @@ const ysym = s => s.startsWith('^') ? s : s + '.NS';
 const disp = s => s === '^NSEI' ? 'NIFTY 50' : s.replace(/^\^/, '');
 
 async function fetchChart(sym, interval, range) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym(sym))}?interval=${interval}&range=${range}&includePrePost=false&events=div%2Csplits`;
-  const j = JSON.parse(await httpGet(url));
+  const path = `/v8/finance/chart/${encodeURIComponent(ysym(sym))}?interval=${interval}&range=${range}&includePrePost=false&events=div%2Csplits`;
+  let text;
+  try { text = await httpGet('https://query1.finance.yahoo.com' + path); }
+  catch (e) { text = await httpGet('https://query2.finance.yahoo.com' + path); } // second Yahoo server as a backup
+  const j = JSON.parse(text);
   const r = j.chart && j.chart.result && j.chart.result[0];
   if (!r) throw new Error((j.chart && j.chart.error && j.chart.error.description) || 'No data for ' + sym);
   const ts = r.timestamp || [], q = (r.indicators.quote || [{}])[0];
@@ -159,7 +162,7 @@ rsiChart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (!syncing && r
 
 /* Period buttons: [Yahoo candle size, how much history to fetch (extra for the averages), days to show, label] */
 const PERIODS = {
-  '1D': ['5m', '5d', 0, '5 minutes'], '1W': ['15m', '1mo', 7, '15 minutes'], '1M': ['60m', '6mo', 30, '1 hour'],
+  '1D': ['5m', '5d', 0, '5 minutes'], '1W': ['15m', '1mo', 7, '15 minutes'], '1M': ['60m', '3mo', 30, '1 hour'],
   '6M': ['1d', '2y', 182, '1 day'], '1Y': ['1d', '2y', 365, '1 day'], '5Y': ['1wk', '10y', 1826, '1 week'],
 };
 const isDaily = () => PERIODS[interval][0] === '1d';

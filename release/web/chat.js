@@ -109,9 +109,8 @@ function renderConnect() {
 
 /* Next hourly check, 8 AM to 11 PM India time */
 function nextCheck() {
-  const n = istNow(); let h = Math.floor(n.mins / 60) + 1;
-  if (h < 8) h = 8; if (h > 23) return 'tomorrow at 8 AM';
-  const t = h === 12 ? '12 PM' : h > 12 ? `${h - 12} PM` : `${h} AM`;
+  const n = istNow(); const h = (Math.floor(n.mins / 60) + 1) % 24;
+  const t = h === 0 ? '12 AM' : h === 12 ? '12 PM' : h > 12 ? `${h - 12} PM` : `${h} AM`;
   return 'around ' + t;
 }
 
