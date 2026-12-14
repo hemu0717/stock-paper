@@ -34,8 +34,10 @@ const pending = {}; let seq = 0;
 window.__native = (id, ok, body) => { const p = pending[id]; delete pending[id]; if (p) ok ? p.res(body) : p.rej(new Error(body)); };
 function httpGet(url) {
   if (window.Native) return new Promise((res, rej) => { const id = 'r' + (++seq); pending[id] = { res, rej }; window.Native.get(id, url); });
-  // Desktop preview only: go through a local proxy
-  return fetch('/proxy?url=' + encodeURIComponent(url)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+  // Web version (iPhone): go through the price helper. Local preview: through a local proxy.
+  const proxy = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? '/proxy' : window.PRICE_PROXY;
+  if (!proxy) return Promise.reject(new Error('Price helper not set up yet'));
+  return fetch(proxy + '?url=' + encodeURIComponent(url)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
 }
 const ysym = s => s.startsWith('^') ? s : s + '.NS';
 const disp = s => s === '^NSEI' ? 'NIFTY 50' : s.replace(/^\^/, '');
@@ -351,7 +353,8 @@ setInterval(() => { if (resetArm && Date.now() - resetArm > 4000) { resetArm = 0
 function appInfo() { try { return window.Native && window.Native.appInfo ? JSON.parse(window.Native.appInfo()) : null; } catch (e) { return null; } }
 function showAppVersion() {
   const a = appInfo();
-  $('appVer').textContent = a ? `App ${a.versionName} · screens version ${a.webVersion}${a.updatesOn ? ' · checks for updates each time it opens' : ''}` : 'Preview mode';
+  $('appVer').textContent = a ? `App ${a.versionName} · screens version ${a.webVersion}${a.updatesOn ? ' · checks for updates each time it opens' : ''}` : 'Web version: updates by itself whenever you reopen it.';
+  if (!a) $('updCheck').classList.add('hidden');
 }
 function banner(html) { $('updBanner').innerHTML = html; $('updBanner').classList.remove('hidden'); }
 window.onUpdates = st => {

@@ -1,13 +1,17 @@
 {
-  "webVersion": 4,
+  "webVersion": 5,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
     "app.js",
     "chat.js",
+    "config.js",
+    "icon-180.png",
+    "icon-512.png",
     "index.html",
     "lab.js",
     "lightweight-charts.js",
+    "manifest.webmanifest",
     "model.js",
     "style.css",
     "web-version.txt"
@@ -15,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Ask Claude chat: send requests and get model changes from Claude"
+  "notes": "iPhone web version support"
 }

@@ -21,4 +21,6 @@ print(json.dumps({"webVersion": int(w), "minNativeVersion": 3, "files": json.loa
                   "apkVersionCode": int(v), "apkVersionName": n, "apkFile": "StockPaper.apk",
                   "notes": notes}, indent=2))
 PY
+# Web version for iPhone (GitHub Pages serves docs/)
+rm -rf docs && mkdir -p docs && cp app/src/main/assets/* docs/ && touch docs/.nojekyll
 echo "release/ ready: screens v$W, app $N ($V)"
