@@ -1,5 +1,5 @@
 {
-  "webVersion": 8,
+  "webVersion": 9,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Ask Claude: keep long requests intact"
+  "notes": "Ask Claude: send from inside the app, with status"
 }

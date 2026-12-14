@@ -82,3 +82,4 @@ textarea { width:100%; background:#0b1222; color:var(--text); border:1px solid v
 .wide1 { flex:1; }
 nav button { font-size:12px; }
 #chatTpl button { white-space:normal; text-align:left; }
+a { color:var(--acc); }

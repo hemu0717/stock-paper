@@ -81,24 +81,69 @@ function renderChat() {
   $('chatTpl').querySelectorAll('button').forEach(b => b.onclick = () => { $('chatIn').value = TEMPLATES[b.dataset.t]; $('chatIn').focus(); });
   loadThreads();
 }
-$('chatSend').onclick = () => {
+/* ---------- GitHub connection (one-time, per device) ---------- */
+const ghToken = () => load('ghToken', '');
+function ghHeaders() { const h = { Accept: 'application/vnd.github+json' }; if (ghToken()) h.Authorization = 'Bearer ' + ghToken(); return h; }
+function renderConnect() {
+  const t = ghToken();
+  $('chatConn').innerHTML = t
+    ? `<div class="row between small"><span class="up">✓ Connected: requests send straight from the app</span><button id="ghChange" class="link">Change</button></div>`
+    : `<div class="card small"><b>One-time setup (2 minutes)</b>
+        <p>So requests send from inside the app, connect it to your GitHub repo once on this device:</p>
+        <ol><li>On GitHub open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+        <li>Name: <i>Stock Paper app</i>. Expiration: 1 year. Repository access: <b>Only select repositories → stock-paper</b>.</li>
+        <li>Permissions → Repository permissions → <b>Issues: Read and write</b>. Nothing else.</li>
+        <li>Tap Generate, copy the token, paste it below.</li></ol>
+        <input id="ghTok" placeholder="github_pat_..." autocomplete="off" autocapitalize="none">
+        <button id="ghSave" class="btn wide1" style="margin-top:8px">Save</button>
+        <p class="muted">The token stays only on this device and can only create and read requests on your stock-paper repo.</p></div>`;
+  if (t) $('ghChange').onclick = () => { save('ghToken', ''); renderConnect(); };
+  else $('ghSave').onclick = async () => {
+    const v = $('ghTok').value.trim();
+    if (!/^(github_pat_|ghp_)/.test(v)) { toast('That does not look like a GitHub token'); return; }
+    const r = await fetch(`https://api.github.com/repos/${REPO}/issues?per_page=1`, { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + v } }).catch(() => null);
+    if (!r || !r.ok) { toast('GitHub did not accept this token'); return; }
+    save('ghToken', v); renderConnect(); toast('Connected');
+  };
+}
+
+/* Next hourly check, 8 AM to 11 PM India time */
+function nextCheck() {
+  const n = istNow(); let h = Math.floor(n.mins / 60) + 1;
+  if (h < 8) h = 8; if (h > 23) return 'tomorrow at 8 AM';
+  const t = h === 12 ? '12 PM' : h > 12 ? `${h - 12} PM` : `${h} AM`;
+  return 'around ' + t;
+}
+
+$('chatSend').onclick = async () => {
   const text = $('chatIn').value.trim();
   if (!text) { toast('Write what you want first'); return; }
   const a = appInfo();
-  const body = `${text}\n\n---\n_Sent from the Stock Paper app${a ? ` ${a.versionName}, screens v${a.webVersion}` : ''}._\n\n<details><summary>My models right now</summary>\n\n\`\`\`json\n${JSON.stringify(modelSnapshot())}\n\`\`\`\n</details>`;
+  const who = load('chatName', '');
+  const body = `${text}\n\n---\n_Sent from the Stock Paper app${a ? ` ${a.versionName}, screens v${a.webVersion}` : ' (website)'}${who ? ` by ${who}` : ''}._\n\n<details><summary>Models on this device</summary>\n\n\`\`\`json\n${JSON.stringify(modelSnapshot())}\n\`\`\`\n</details>`;
   const title = text.length > 70 ? text.slice(0, 67) + '...' : text;
-  let url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-  if (url.length > 6000) url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(text + '\n\n---\n_Sent from the Stock Paper app._')}`; // very long links get cut by phones
-  window.location.href = url; // opens GitHub; tap "Submit new issue" there
-  $('chatIn').value = '';
-  $('chatHint').textContent = 'Tap "Submit new issue" on the GitHub page, then come back here. Claude checks every hour from 8 AM to 11 PM.';
+  if (!ghToken()) {
+    let url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    if (url.length > 6000) url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+    window.location.href = url; return;
+  }
+  $('chatSend').textContent = 'Sending...'; $('chatSend').disabled = true;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/issues`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()), body: JSON.stringify({ title, body, labels: ['app-request'] }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    $('chatIn').value = '';
+    toast('Sent. Claude will pick it up ' + nextCheck());
+    loadThreads();
+  } catch (e) { toast('Could not send: ' + e.message); }
+  $('chatSend').textContent = 'Send to Claude'; $('chatSend').disabled = false;
 };
 $('chatRefresh').onclick = () => { loadThreads(); checkCommands(true); };
 
 async function loadThreads() {
+  renderConnect();
   $('chatList').innerHTML = '<p class="small muted">Loading your requests...</p>';
   try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=app-request&state=all&creator=${OWNER}&per_page=15`, { headers: { Accept: 'application/vnd.github+json' } });
+    const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=app-request&state=all&creator=${OWNER}&per_page=15`, { headers: ghHeaders(), cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const issues = await r.json();
     if (!issues.length) { $('chatList').innerHTML = '<p class="small muted">No requests yet.</p>'; return; }
@@ -106,15 +151,31 @@ async function loadThreads() {
     for (const is of issues) {
       let replies = [];
       if (is.comments) {
-        const cr = await fetch(is.comments_url + '?per_page=20', { headers: { Accept: 'application/vnd.github+json' } });
+        const cr = await fetch(is.comments_url + '?per_page=30', { headers: ghHeaders(), cache: 'no-store' });
         if (cr.ok) replies = await cr.json();
       }
-      const status = is.state === 'closed' ? '<span class="up">Done</span>' : replies.length ? '<span class="acc">Replied</span>' : '<span class="muted">Waiting for Claude</span>';
-      const ask = esc((is.body || '').split('\n---\n')[0]);
+      const working = (is.labels || []).some(l => l.name === 'in-progress');
+      const last = replies[replies.length - 1], asked = last && /Generated by \[Claude Code\]/.test(last.body);
+      const status = is.state === 'closed' ? '<span class="up">✓ Done</span>'
+        : asked && !working ? '<span class="acc">Claude replied: please answer below</span>'
+        : working ? '<span class="acc">● Claude is working on it</span>'
+        : `<span class="muted">Sent · Claude picks it up ${nextCheck()}</span>`;
+      const ask = esc((is.body || is.title || '').split('\n---\n')[0]);
+      const msgs = replies.map(c => {
+        const fromClaude = /Generated by \[Claude Code\]/.test(c.body);
+        const txt = esc(c.body.replace(/\n---\n_Generated by[\s\S]*$/, '')).replace(/\n/g, '<br>');
+        return `<div class="bubble ${fromClaude ? '' : 'me'}">${fromClaude ? '<b>Claude:</b> ' : ''}${txt}</div>`;
+      }).join('');
+      const reply = is.state === 'open' && ghToken() ? `<div class="row gap" style="margin-top:8px"><input data-reply="${is.number}" placeholder="Reply to Claude"><button class="btn" data-send="${is.number}">Send</button></div>` : '';
       html.push(`<div class="card"><div class="row between small"><span class="muted">${new Date(is.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>${status}</div>
-        <div class="bubble me">${ask}</div>
-        ${replies.map(c => `<div class="bubble">${esc(c.body.replace(/\n---\n_Generated by[\s\S]*$/, '')).replace(/\n/g, '<br>')}</div>`).join('')}</div>`);
+        <div class="bubble me">${ask}</div>${msgs}${reply}</div>`);
     }
     $('chatList').innerHTML = html.join('');
+    $('chatList').querySelectorAll('[data-send]').forEach(b => b.onclick = async () => {
+      const n = b.dataset.send, inp = $('chatList').querySelector(`[data-reply="${n}"]`), text = inp.value.trim(); if (!text) return;
+      b.disabled = true;
+      const r = await fetch(`https://api.github.com/repos/${REPO}/issues/${n}/comments`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()), body: JSON.stringify({ body: text }) }).catch(() => null);
+      if (r && r.ok) { toast('Reply sent'); loadThreads(); } else { toast('Could not send reply'); b.disabled = false; }
+    });
   } catch (e) { $('chatList').innerHTML = `<p class="small down">Could not load requests (${esc(e.message)}). Check your internet.</p>`; }
 }
