@@ -23,4 +23,5 @@ print(json.dumps({"webVersion": int(w), "minNativeVersion": 3, "files": json.loa
 PY
 # Web version for iPhone (GitHub Pages serves docs/)
 rm -rf docs && mkdir -p docs && cp app/src/main/assets/* docs/ && touch docs/.nojekyll
+python3 tools/lock_site.py build
 echo "release/ ready: screens v$W, app $N ($V)"

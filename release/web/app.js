@@ -357,7 +357,7 @@ function appInfo() { try { return window.Native && window.Native.appInfo ? JSON.
 function showAppVersion() {
   const a = appInfo();
   $('appVer').textContent = a ? `App ${a.versionName} · screens version ${a.webVersion}${a.updatesOn ? ' · checks for updates each time it opens' : ''}` : 'Web version: updates by itself whenever you reopen it.';
-  if (!a) $('updCheck').classList.add('hidden');
+  if (!a) { $('updCheck').textContent = 'Log out'; $('updCheck').onclick = () => { localStorage.removeItem('sp_key'); location.reload(); }; }
 }
 function banner(html) { $('updBanner').innerHTML = html; $('updBanner').classList.remove('hidden'); }
 window.onUpdates = st => {

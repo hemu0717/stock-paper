@@ -1,5 +1,5 @@
 {
-  "webVersion": 6,
+  "webVersion": 7,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Web version price relays"
+  "notes": "Website login"
 }
