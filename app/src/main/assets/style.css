@@ -60,3 +60,17 @@ details summary { cursor:pointer; }
 
 .banner { position:sticky; top:49px; z-index:6; background:#fbbf24; color:#0f172a; padding:10px 14px; font-weight:600; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .banner button { background:#0f172a; color:#fff; border:0; border-radius:8px; padding:8px 12px; font-weight:700; }
+
+.mcard { cursor:pointer; }
+.title-input { font-size:20px; font-weight:700; background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:6px 0; margin-top:6px; }
+.chips.wrap { flex-wrap:wrap; overflow:visible; }
+.btn.ghost2 { background:none; border:1px solid var(--acc); color:var(--acc); }
+.factor { padding:8px 0; border-bottom:1px solid var(--line); }
+.factor input[type=range] { width:100%; padding:0; border:0; background:none; accent-color:var(--acc); }
+.sbar { position:relative; display:flex; height:12px; background:#0b1222; border-radius:6px; overflow:hidden; margin:6px 0 4px; }
+.sbar span { display:block; height:100%; }
+.sbar i { position:absolute; top:0; bottom:0; width:2px; background:#fff; }
+.impact { display:grid; grid-template-columns:42% 1fr 40px; gap:8px; align-items:center; font-size:13px; margin:5px 0; }
+.ibar { height:10px; background:#0b1222; border-radius:5px; overflow:hidden; } .ibar span { display:block; height:100%; background:var(--acc); }
+.impact b { text-align:right; }
+.sigrow select { flex:1; padding:6px 8px; font-size:13px; }

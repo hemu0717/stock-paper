@@ -1,10 +1,11 @@
 {
-  "webVersion": 2,
+  "webVersion": 3,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
     "app.js",
     "index.html",
+    "lab.js",
     "lightweight-charts.js",
     "model.js",
     "style.css",
@@ -13,5 +14,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Updates now install from inside the app"
+  "notes": "Model Lab: create, clone and tune models with their own accounts"
 }

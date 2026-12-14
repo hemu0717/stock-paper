@@ -44,6 +44,7 @@
     <div class="row between small"><span id="candleInfo" class="muted"></span>
       <span class="zoom"><button id="zOut">−</button><button id="zIn">+</button><button id="zFit">Reset</button></span></div>
     <div id="ohlc" class="ohlc small"></div>
+    <div class="row gap small sigrow"><span class="muted">Signals from</span><select id="sigModel"></select></div>
     <div id="legend" class="legend small"></div>
     <div id="chartMain" class="chart"></div>
     <div id="chartRsi" class="chart rsi"></div>
@@ -69,6 +70,9 @@
 
   <!-- Portfolio -->
   <section id="tab-port" class="tab">
+    <h3>Model accounts</h3>
+    <div id="pModels"></div>
+    <h3>Your manual account</h3>
     <div class="card">
       <div class="small muted">Account value (virtual)</div>
       <div id="pEquity" class="big">-</div>
@@ -84,37 +88,13 @@
 
   <!-- Model -->
   <section id="tab-model" class="tab">
-    <div class="card">
-      <div class="row gap">
-        <select id="mSym"></select>
-        <select id="mType">
-          <option value="dip">Buy the dip</option>
-          <option value="trend">Trend (50/200 average)</option>
-          <option value="off">Off</option>
-        </select>
-      </div>
-      <div id="mParams" class="params"></div>
-      <p id="mDesc" class="small muted"></p>
-      <div class="row gap">
-        <button id="btBtn" class="btn">Backtest 10 years</button>
-        <label class="switch small"><input type="checkbox" id="autoChk"> Auto paper trade</label>
-      </div>
-    </div>
-    <div id="btOut"></div>
-    <div id="btChart" class="chart short hidden"></div>
-
-    <div class="card">
-      <div class="row between"><b>Auto paper trader</b><button id="runAuto" class="btn">Run now</button></div>
-      <p class="small muted">Runs each time you open the app and when you tap Run now. For each stock with auto on, it follows the model's latest daily signal using virtual money only.</p>
-      <div id="autoLog" class="small"></div>
-    </div>
-
+    <div id="labList"></div>
+    <div id="labDetail" class="hidden"></div>
     <div class="card">
       <b>Settings</b>
       <div class="params">
         <label>Costs per trade side (%)<input id="sCost" type="number" step="0.01" min="0"></label>
-        <label>Auto position size (% of account)<input id="sSize" type="number" step="1" min="1" max="100"></label>
-        <label>Starting money on reset (₹)<input id="sStart" type="number" step="1000" min="1000"></label>
+        <label>Starting money for new accounts (₹)<input id="sStart" type="number" step="1000" min="1000"></label>
       </div>
     </div>
     <div class="card">
@@ -138,5 +118,6 @@
 <script src="lightweight-charts.js"></script>
 <script src="model.js"></script>
 <script src="app.js"></script>
+<script src="lab.js"></script>
 </body>
 </html>

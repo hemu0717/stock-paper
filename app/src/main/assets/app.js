@@ -17,22 +17,17 @@ const DEFAULT_WATCH = [
   { sym: '^NSEI', name: 'NIFTY 50 index' },
 ];
 const DEFAULT_SETTINGS = { costPct: 0.15, sizePct: 20, start: 100000 };
-const DEFAULT_MODELS = { ITC: { type: 'trend', auto: false } }; // others default to dip, auto off
 
 function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; } catch (e) { return def; } }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 
 let watch = load('watch', DEFAULT_WATCH);
 let settings = Object.assign({}, DEFAULT_SETTINGS, load('settings', {}));
-let models = load('models', DEFAULT_MODELS);
 let acct = load('acct', null) || newAccount();
-let autoLog = load('autoLog', []);
 const quotes = {}; // sym -> { price, prev, time }
 
 function newAccount() { return { start: settings.start, cash: settings.start, pos: {}, trades: [], created: Date.now() }; }
 function saveAcct() { save('acct', acct); }
-function modelFor(sym) { return Object.assign({ type: 'dip', auto: false, params: null }, models[sym] || {}); }
-function paramsFor(sym) { const m = modelFor(sym); const def = Models[m.type] ? Models[m.type].params : {}; return Object.assign({}, def, m.params || {}); }
 
 /* ---------- Data from Yahoo Finance ---------- */
 const pending = {}; let seq = 0;
@@ -88,7 +83,7 @@ function show(t) {
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   window.scrollTo(0, 0);
   if (t === 'port') renderPortfolio();
-  if (t === 'model') renderModel();
+  if (t === 'model') renderLab();
   if (t === 'chart') { if (!chartSym) openChart(watch[0].sym); else resizeCharts(); }
 }
 window.onBack = () => { if (tab !== 'watch') { show('watch'); return true; } return false; };
@@ -98,9 +93,9 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.d
 let editing = false;
 function renderWatch() {
   $('watchList').innerHTML = watch.map(w => {
-    const q = quotes[w.sym], m = modelFor(w.sym);
+    const q = quotes[w.sym], n = typeof modelsFor === 'function' ? modelsFor(w.sym).filter(m => m.auto).length : 0;
     const ch = q && q.prev ? (q.price / q.prev - 1) * 100 : null;
-    const badge = m.type === 'off' || w.sym.startsWith('^') ? '' : `<span class="badge ${m.auto ? 'on' : ''}">${m.type === 'dip' ? 'Dip' : 'Trend'}${m.auto ? ' auto' : ''}</span>`;
+    const badge = n ? `<span class="badge on">${n} model${n > 1 ? 's' : ''}</span>` : '';
     return `<div class="wl" data-s="${w.sym}"><div><div class="sym">${disp(w.sym)}${badge}</div><div class="nm">${w.name || ''}</div></div>
       <div class="row"><div class="px"><div>${q ? fmt(q.price) : '...'}</div><div class="small ${ch == null ? 'muted' : cls(ch)}">${ch == null ? '' : pct(ch)}</div></div>
       ${editing ? `<button class="x" data-del="${w.sym}">×</button>` : ''}</div></div>`;
@@ -175,7 +170,7 @@ document.querySelectorAll('#indic button').forEach(b => b.onclick = () => { on[b
 function openChart(sym) {
   chartSym = sym; const w = watch.find(x => x.sym === sym);
   $('cSym').textContent = disp(sym); $('cName').textContent = w ? w.name : '';
-  show('chart'); loadChart(true); renderHolding();
+  fillSigSelect(sym); show('chart'); loadChart(true); renderHolding();
 }
 
 async function loadChart(fit) {
@@ -210,9 +205,9 @@ function drawIndicators() {
   $('chartRsi').style.display = on.rsi ? '' : 'none';
   put(rsiLine, Ind.rsi(c, 14), true);
   // Model signals only make sense on daily candles
-  const m = modelFor(chartSym);
-  if (on.sig && isDaily() && m.type !== 'off' && bars.length > 210) {
-    const { why } = Models[m.type].run(bars, paramsFor(chartSym));
+  const m = typeof sigDef === 'function' ? sigDef(chartSym) : null;
+  if (on.sig && isDaily() && m && bars.length > 210) {
+    const { why } = Models[m.type].run(bars, m.params, typeof ctx2y !== 'undefined' ? ctx2y : null);
     const marks = [];
     why.forEach((r, i) => { if (r) { const buy = r.startsWith('Buy'); marks.push({ time: bars[i].time, position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#f87171', shape: buy ? 'arrowUp' : 'arrowDown', text: buy ? 'B' : 'S' }); } });
     candles.setMarkers(marks);
@@ -222,7 +217,7 @@ function drawIndicators() {
   if (on.sma50) L.push('<span style="color:#fbbf24">SMA50</span>');
   if (on.sma200) L.push('<span style="color:#38bdf8">SMA200</span>');
   if (on.rsi) L.push('<span style="color:#a78bfa">RSI14</span>');
-  if (on.sig && isDaily() && m.type !== 'off') L.push(`<span>Signals: ${Models[m.type].name}</span>`);
+  if (on.sig && isDaily() && m) L.push(`<span>Signals: ${esc(m.name)}</span>`);
   $('legend').innerHTML = L.join(' · ');
 }
 
@@ -293,7 +288,8 @@ async function liveChartTick() {
 function lastPrice(sym) { const q = quotes[sym]; return q && q.price ? q.price : null; }
 function equity() { let v = acct.cash; for (const [s, p] of Object.entries(acct.pos)) v += p.qty * (lastPrice(s) || p.avg); return v; }
 
-function trade(sym, side, qty, reason, auto) {
+function trade(sym, side, qty, reason, auto) { const r = execTrade(acct, sym, side, qty, reason, auto); if (r.ok) saveAcct(); return r; }
+function execTrade(acct, sym, side, qty, reason, auto) {
   const px = lastPrice(sym);
   if (!px) return { ok: false, msg: 'No price yet for ' + disp(sym) };
   if (sym.startsWith('^')) return { ok: false, msg: 'An index cannot be bought directly. Use an ETF such as NIFTYBEES.' };
@@ -310,7 +306,6 @@ function trade(sym, side, qty, reason, auto) {
     if (p.qty === 0) delete acct.pos[sym]; else acct.pos[sym] = p;
   }
   acct.trades.unshift({ t: Date.now(), sym, side, qty, px, cost, pnl, reason: reason || 'Manual', auto: !!auto, open: marketOpen() });
-  saveAcct();
   return { ok: true, msg: `${side === 'BUY' ? 'Bought' : 'Sold'} ${qty} ${disp(sym)} at ${fmt(px)}${marketOpen() ? '' : ' (market closed, filled at last price)'}` };
 }
 
@@ -326,6 +321,7 @@ $('buyBtn').onclick = () => { const r = trade(chartSym, 'BUY', parseInt($('qty')
 $('sellBtn').onclick = () => { const r = trade(chartSym, 'SELL', parseInt($('qty').value, 10), 'Manual'); toast(r.msg); renderHolding(); };
 
 function renderPortfolio() {
+  if (typeof renderLeaderboard === 'function') renderLeaderboard();
   const eq = equity(), pnl = eq - acct.start;
   $('pEquity').textContent = rupee(eq);
   $('pPnl').innerHTML = `<span class="${cls(pnl)}">${rupee(pnl)} (${pct(pnl / acct.start * 100)})</span> <span class="small muted">since start with ${rupee(acct.start)}</span>`;
@@ -350,100 +346,6 @@ $('resetBtn').onclick = () => {
 };
 setInterval(() => { if (resetArm && Date.now() - resetArm > 4000) { resetArm = 0; $('resetBtn').textContent = 'Reset virtual account'; } }, 1000);
 
-/* ---------- Model screen: backtest and auto paper trader ---------- */
-let btChart = null, btLines = null;
-function renderModel() {
-  const sel = $('mSym'), cur = sel.value;
-  sel.innerHTML = watch.filter(w => !w.sym.startsWith('^')).map(w => `<option value="${w.sym}">${disp(w.sym)}</option>`).join('');
-  if (cur && watch.some(w => w.sym === cur)) sel.value = cur;
-  const m = modelFor(sel.value);
-  $('mType').value = m.type; $('autoChk').checked = m.auto; $('autoChk').disabled = m.type === 'off';
-  const M = Models[m.type];
-  $('mDesc').textContent = M ? M.desc : 'No model: this stock is only traded by hand.';
-  const p = paramsFor(sel.value);
-  $('mParams').innerHTML = M ? Object.keys(M.params).map(k => `<label>${M.labels[k]}<input type="number" data-p="${k}" value="${p[k]}" step="any"></label>`).join('') : '';
-  $('sCost').value = settings.costPct; $('sSize').value = settings.sizePct; $('sStart').value = settings.start;
-  renderAutoLog();
-}
-function setModel(sym, patch) { models[sym] = Object.assign(modelFor(sym), patch); save('models', models); renderWatch(); }
-$('mSym').onchange = () => { $('btOut').innerHTML = ''; $('btChart').classList.add('hidden'); renderModel(); };
-$('mType').onchange = () => { setModel($('mSym').value, { type: $('mType').value, params: null, auto: $('mType').value === 'off' ? false : modelFor($('mSym').value).auto }); renderModel(); };
-$('mParams').onchange = e => {
-  const k = e.target.dataset.p; if (!k) return; const sym = $('mSym').value;
-  const p = paramsFor(sym); p[k] = parseFloat(e.target.value); setModel(sym, { params: p });
-};
-$('autoChk').onchange = () => { setModel($('mSym').value, { auto: $('autoChk').checked }); toast($('autoChk').checked ? 'Auto paper trading on for ' + disp($('mSym').value) : 'Auto paper trading off'); };
-['sCost', 'sSize', 'sStart'].forEach(id => $(id).onchange = () => {
-  settings = { costPct: parseFloat($('sCost').value) || 0, sizePct: Math.min(100, Math.max(1, parseFloat($('sSize').value) || 20)), start: Math.max(1000, parseFloat($('sStart').value) || 100000) };
-  save('settings', settings);
-});
-
-$('btBtn').onclick = async () => {
-  const sym = $('mSym').value, m = modelFor(sym);
-  if (m.type === 'off') { toast('Pick a model first'); return; }
-  $('btOut').innerHTML = '<p class="small muted">Downloading 10 years of daily prices...</p>';
-  try {
-    const { bars: b } = await fetchChart(sym, '1d', '10y');
-    const r = backtest(b, m.type, paramsFor(sym), settings.costPct);
-    const row = (k, a, h) => `<tr><td>${k}</td><td>${a}</td><td>${h}</td></tr>`;
-    $('btOut').innerHTML = `<div class="card"><b>${disp(sym)} · ${Models[m.type].name}</b> <span class="small muted">${fmt(r.years, 1)} years, ₹1 lakh virtual, costs ${settings.costPct}% per side</span>
-      <table><tr><th></th><th>Model</th><th>Buy &amp; hold</th></tr>
-      ${row('Total return', `<span class="${cls(r.ret)}">${pct(r.ret)}</span>`, `<span class="${cls(r.holdRet)}">${pct(r.holdRet)}</span>`)}
-      ${row('Per year', pct(r.cagr), pct(r.holdCagr))}
-      ${row('Worst fall', pct(r.mdd), pct(r.holdMdd))}
-      ${row('Trades', r.nTrades, 1)}
-      ${row('Winning trades', fmt(r.winRate, 0) + '%', '-')}
-      ${row('Time invested', fmt(r.timeIn, 0) + '%', '100%')}</table>
-      <p class="small">${r.cagr > r.holdCagr ? 'The model beat buy-and-hold on this stock.' : 'The model did worse than simply holding the stock.'} Today the model says: <b>${r.holdNow ? 'hold' : 'stay out'}</b>.</p>
-      <p class="small muted">Green line: model. Grey line: buy and hold. Last trades: ${r.trades.slice(-3).map(t => `${t.side} ${new Date((t.time - IST) * 1000).toLocaleDateString('en-IN')}`).join(', ') || 'none'}</p></div>`;
-    $('btChart').classList.remove('hidden');
-    if (!btChart) {
-      btChart = LW.createChart($('btChart'), Object.assign({}, theme, { timeScale: { borderColor: '#334155', timeVisible: false, minBarSpacing: 0.01 }, localization: { priceFormatter: v => rupee(v) } }));
-      btLines = { model: btChart.addLineSeries({ color: '#22c55e', lineWidth: 2, priceLineVisible: false }), hold: btChart.addLineSeries({ color: '#94a3b8', lineWidth: 1.5, priceLineVisible: false }) };
-    }
-    btLines.model.setData(r.equity);
-    btLines.hold.setData(b.map(x => ({ time: x.time, value: 100000 * x.close / b[0].close })));
-    btChart.timeScale().fitContent();
-  } catch (e) { $('btOut').innerHTML = `<p class="small down">Backtest failed: ${e.message}</p>`; }
-};
-
-function logAuto(msg) { autoLog.unshift({ t: Date.now(), msg }); autoLog = autoLog.slice(0, 60); save('autoLog', autoLog); renderAutoLog(); }
-function renderAutoLog() {
-  $('autoLog').innerHTML = autoLog.length ? autoLog.slice(0, 20).map(l => `<div class="trade"><span class="muted">${new Date(l.t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> ${l.msg}</div>`).join('') : '<span class="muted">No runs yet.</span>';
-}
-
-let autoBusy = false;
-async function runAuto(manual) {
-  if (autoBusy) return; autoBusy = true;
-  const list = watch.filter(w => !w.sym.startsWith('^') && modelFor(w.sym).auto && modelFor(w.sym).type !== 'off');
-  if (!list.length) { if (manual) toast('Turn on auto paper trade for at least one stock'); autoBusy = false; return; }
-  let did = 0;
-  for (const w of list) {
-    try {
-      const m = modelFor(w.sym);
-      const { bars: b } = await fetchChart(w.sym, '1d', '2y');
-      await fetchQuote(w.sym);
-      const { want, why } = Models[m.type].run(b, paramsFor(w.sym));
-      const wantNow = want[want.length - 1];
-      let lastWhy = null; for (let i = why.length - 1; i >= 0; i--) if (why[i]) { lastWhy = why[i]; break; }
-      const p = acct.pos[w.sym];
-      if (p && !p.auto) { continue; } // you hold it by hand: the auto trader leaves it alone
-      if (wantNow && !p) {
-        const px = lastPrice(w.sym), budget = Math.min(equity() * settings.sizePct / 100, acct.cash / (1 + settings.costPct / 100));
-        const qty = Math.floor(budget / px);
-        if (qty < 1) { logAuto(`${disp(w.sym)}: model says buy, but not enough virtual cash`); continue; }
-        const r = trade(w.sym, 'BUY', qty, `${Models[m.type].name}: ${lastWhy || 'hold signal'}`, true); logAuto(r.msg); did++;
-      } else if (!wantNow && p && p.auto) {
-        const r = trade(w.sym, 'SELL', p.qty, `${Models[m.type].name}: ${lastWhy || 'exit signal'}`, true); logAuto(r.msg); did++;
-      }
-    } catch (e) { logAuto(`${disp(w.sym)}: could not run (${e.message})`); }
-  }
-  if (!did) logAuto(`Checked ${list.map(w => disp(w.sym)).join(', ')}: no change`);
-  autoBusy = false; renderWatch();
-  if (manual) toast(did ? `Auto trader placed ${did} paper trade${did > 1 ? 's' : ''}` : 'Auto trader: no change needed');
-}
-$('runAuto').onclick = () => runAuto(true);
-
 /* ---------- App updates ---------- */
 function appInfo() { try { return window.Native && window.Native.appInfo ? JSON.parse(window.Native.appInfo()) : null; } catch (e) { return null; } }
 function showAppVersion() {
@@ -466,8 +368,13 @@ $('updCheck').onclick = () => { if (window.Native && window.Native.checkUpdates)
 showAppVersion();
 
 /* ---------- Start ---------- */
-showMarket(); renderWatch();
-refreshQuotes().then(() => runAuto(false));
+window.addEventListener('load', () => {
+  showMarket(); renderWatch();
+  refreshQuotes().then(() => {
+    lab.forEach(m => { if (!m.acct.niftyStart && lastPrice('^NSEI')) m.acct.niftyStart = lastPrice('^NSEI'); });
+    saveLab(); getCtx('2y').catch(() => null); runAllModels(false);
+  });
+});
 let ticks = 0;
 setInterval(() => {
   ticks++;
