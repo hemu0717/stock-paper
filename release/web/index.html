@@ -104,6 +104,15 @@
     </div>
     <p class="small muted">Charts by <a href="https://www.tradingview.com/" target="_blank">TradingView</a> Lightweight Charts (Apache 2.0). Not investment advice. Past results do not guarantee future returns.</p>
   </section>
+  <section id="tab-chat" class="tab">
+    <h3>Ask Claude</h3>
+    <p class="small muted">Ask for a change in your own words: new parameters, weights in %, new models, turning auto buying on or off, or new app features. Claude picks up requests every hour from 8 AM to 11 PM IST, makes the change, and replies here. Model changes arrive on this phone by themselves.</p>
+    <div class="chips wrap small" id="chatTpl"></div>
+    <textarea id="chatIn" rows="4" placeholder="e.g. In Balanced score give Market mood 30% and Oversold 10%, then turn auto on"></textarea>
+    <div class="row gap"><button id="chatSend" class="btn wide1">Send to Claude</button><button id="chatRefresh" class="btn ghost2">Refresh</button></div>
+    <p id="chatHint" class="small muted">Sending opens GitHub with your message filled in. Tap "Submit new issue" there (sign in once). Requests are visible on the public repo, so don't include personal details.</p>
+    <div id="chatList"></div>
+  </section>
 </main>
 
 <div id="toast" class="toast hidden"></div>
@@ -112,12 +121,14 @@
   <button data-t="watch" class="on">Watchlist</button>
   <button data-t="chart">Chart</button>
   <button data-t="port">Portfolio</button>
-  <button data-t="model">Model</button>
+  <button data-t="model">Models</button>
+  <button data-t="chat">Ask Claude</button>
 </nav>
 
 <script src="lightweight-charts.js"></script>
 <script src="model.js"></script>
 <script src="app.js"></script>
 <script src="lab.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>

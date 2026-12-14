@@ -84,6 +84,7 @@ function show(t) {
   window.scrollTo(0, 0);
   if (t === 'port') renderPortfolio();
   if (t === 'model') renderLab();
+  if (t === 'chat') renderChat();
   if (t === 'chart') { if (!chartSym) openChart(watch[0].sym); else resizeCharts(); }
 }
 window.onBack = () => { if (tab !== 'watch') { show('watch'); return true; } return false; };
@@ -372,7 +373,7 @@ window.addEventListener('load', () => {
   showMarket(); renderWatch();
   refreshQuotes().then(() => {
     lab.forEach(m => { if (!m.acct.niftyStart && lastPrice('^NSEI')) m.acct.niftyStart = lastPrice('^NSEI'); });
-    saveLab(); getCtx('2y').catch(() => null); runAllModels(false);
+    saveLab(); getCtx('2y').catch(() => null); checkCommands(false).then(() => runAllModels(false));
   });
 });
 let ticks = 0;

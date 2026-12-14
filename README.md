@@ -15,3 +15,18 @@ No broker connection, no real orders.
 - Native change: also bump `versionCode`/`versionName` in `app/build.gradle.kts`. Phones show an Update button.
 
 Builds must be signed with the same key every time, or Android refuses the update. The key is kept outside this repo.
+
+## Requests from the app (Ask Claude)
+The app opens a GitHub issue labelled `app-request` (author must be `hemu0717`). Claude checks hourly 8 AM to 11 PM IST,
+replies on the issue (shown in the app) and closes it when done.
+
+Model changes reach phones through `remote/commands.json`, applied once per `id`:
+```json
+{"commands": [{"id": "issue-12", "title": "short note", "actions": [
+  {"op": "updateModel", "match": {"name": "Balanced score"}, "set": {"params": {"buyAt": 55, "weights": {"market": 30}}, "auto": true}},
+  {"op": "addModel", "def": {"name": "X", "type": "score", "syms": ["ITC"], "params": {...}, "auto": true}},
+  {"op": "cloneModel", "from": {"name": "Buy the dip"}, "set": {"name": "Dip 5% stop", "params": {"stopPct": 5}}},
+  {"op": "resetAccount", "match": {"name": "X"}},
+  {"op": "note", "text": "shown to the user"}]}]}
+```
+New factors or features need code: change `app/src/main/assets/`, bump `web-version.txt`, run `tools/publish.sh`.

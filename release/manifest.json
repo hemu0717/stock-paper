@@ -1,9 +1,10 @@
 {
-  "webVersion": 3,
+  "webVersion": 4,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
     "app.js",
+    "chat.js",
     "index.html",
     "lab.js",
     "lightweight-charts.js",
@@ -14,5 +15,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Model Lab: create, clone and tune models with their own accounts"
+  "notes": "Ask Claude chat: send requests and get model changes from Claude"
 }
