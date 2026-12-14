@@ -35,9 +35,12 @@ window.__native = (id, ok, body) => { const p = pending[id]; delete pending[id];
 function httpGet(url) {
   if (window.Native) return new Promise((res, rej) => { const id = 'r' + (++seq); pending[id] = { res, rej }; window.Native.get(id, url); });
   // Web version (iPhone): go through the price helper. Local preview: through a local proxy.
-  const proxy = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? '/proxy' : window.PRICE_PROXY;
-  if (!proxy) return Promise.reject(new Error('Price helper not set up yet'));
-  return fetch(proxy + '?url=' + encodeURIComponent(url)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+  const list = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['/proxy?url='] : (window.PRICE_PROXIES || []);
+  const tryAt = i => i >= list.length ? Promise.reject(new Error('Prices unavailable right now'))
+    : fetch(list[i] + encodeURIComponent(url)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(t => { if (t.trim()[0] !== '{') throw new Error('bad reply'); window.PRICE_PROXIES && i && list.unshift(list.splice(i, 1)[0]); return t; })
+      .catch(() => tryAt(i + 1));
+  return tryAt(0);
 }
 const ysym = s => s.startsWith('^') ? s : s + '.NS';
 const disp = s => s === '^NSEI' ? 'NIFTY 50' : s.replace(/^\^/, '');
