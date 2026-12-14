@@ -12,6 +12,7 @@
   <div id="mkt" class="mkt"></div>
 </header>
 
+<div id="updBanner" class="banner hidden"></div>
 <main>
   <!-- Watchlist -->
   <section id="tab-watch" class="tab active">
@@ -115,6 +116,11 @@
         <label>Auto position size (% of account)<input id="sSize" type="number" step="1" min="1" max="100"></label>
         <label>Starting money on reset (₹)<input id="sStart" type="number" step="1000" min="1000"></label>
       </div>
+    </div>
+    <div class="card">
+      <div class="row between"><b>App updates</b><button id="updCheck" class="btn">Check now</button></div>
+      <p id="appVer" class="small muted"></p>
+      <p id="updStatus" class="small"></p>
     </div>
     <p class="small muted">Charts by <a href="https://www.tradingview.com/" target="_blank">TradingView</a> Lightweight Charts (Apache 2.0). Not investment advice. Past results do not guarantee future returns.</p>
   </section>

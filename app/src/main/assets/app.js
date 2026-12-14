@@ -444,6 +444,27 @@ async function runAuto(manual) {
 }
 $('runAuto').onclick = () => runAuto(true);
 
+/* ---------- App updates ---------- */
+function appInfo() { try { return window.Native && window.Native.appInfo ? JSON.parse(window.Native.appInfo()) : null; } catch (e) { return null; } }
+function showAppVersion() {
+  const a = appInfo();
+  $('appVer').textContent = a ? `App ${a.versionName} · screens version ${a.webVersion}${a.updatesOn ? ' · checks for updates each time it opens' : ''}` : 'Preview mode';
+}
+function banner(html) { $('updBanner').innerHTML = html; $('updBanner').classList.remove('hidden'); }
+window.onUpdates = st => {
+  if (st.apkAvailable) {
+    banner(`<span>App update ${st.apkVersionName} is ready${st.notes ? ': ' + st.notes : ''}</span><button id="updInstall">Update</button>`);
+    $('updInstall').onclick = () => window.Native.installUpdate();
+  } else if (st.webUpdated) {
+    banner(`<span>New version downloaded${st.notes ? ': ' + st.notes : ''}</span><button id="updReload">Restart</button>`);
+    $('updReload').onclick = () => window.Native.reload();
+  } else if (st.manual) { $('updStatus').textContent = 'You have the latest version.'; }
+  showAppVersion();
+};
+window.onUpdateStatus = msg => { $('updStatus').textContent = msg; toast(msg); };
+$('updCheck').onclick = () => { if (window.Native && window.Native.checkUpdates) { $('updStatus').textContent = 'Checking...'; window.Native.checkUpdates(); } else $('updStatus').textContent = 'Updates work in the installed app only.'; };
+showAppVersion();
+
 /* ---------- Start ---------- */
 showMarket(); renderWatch();
 refreshQuotes().then(() => runAuto(false));

@@ -1,0 +1,11 @@
+# Edit this file to change the watchlist or study settings.
+market: NSE
+benchmark: "^NSEI"          # Nifty 50 index on Yahoo Finance
+watchlist:
+  RELIANCE: Reliance Industries
+  HDFCBANK: HDFC Bank
+  INFY: Infosys
+  ITC: ITC
+  MARUTI: Maruti Suzuki
+  SUNPHARMA: Sun Pharma
+history_years: 10

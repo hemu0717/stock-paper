@@ -35,7 +35,7 @@ input, select { width:100%; background:#0b1222; color:var(--text); border:1px so
 .chart.rsi { height:110px; min-height:110px; }
 .chart.short { height:220px; min-height:220px; }
 .legend { min-height:18px; color:var(--muted); }
-nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#0b1222; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+nav { z-index:10; position:fixed; bottom:0; left:0; right:0; display:flex; background:#0b1222; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
 nav button { flex:1; background:none; border:0; color:var(--muted); padding:14px 0; font-size:13px; font-weight:600; }
 nav button.on { color:var(--acc); }
 table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
@@ -57,3 +57,6 @@ select { flex:1; }
 .live::before { content:'●'; margin-right:5px; animation:blink 1.2s infinite; }
 @keyframes blink { 50% { opacity:0.2; } }
 details summary { cursor:pointer; }
+
+.banner { position:sticky; top:49px; z-index:6; background:#fbbf24; color:#0f172a; padding:10px 14px; font-weight:600; font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.banner button { background:#0f172a; color:#fff; border:0; border-radius:8px; padding:8px 12px; font-weight:700; }

@@ -1,0 +1,17 @@
+{
+  "webVersion": 2,
+  "minNativeVersion": 3,
+  "files": [
+    "LICENSE-lightweight-charts.txt",
+    "app.js",
+    "index.html",
+    "lightweight-charts.js",
+    "model.js",
+    "style.css",
+    "web-version.txt"
+  ],
+  "apkVersionCode": 3,
+  "apkVersionName": "0.3",
+  "apkFile": "StockPaper.apk",
+  "notes": "Updates now install from inside the app"
+}
