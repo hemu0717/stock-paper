@@ -1,5 +1,5 @@
 {
-  "webVersion": 7,
+  "webVersion": 8,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Website login"
+  "notes": "Ask Claude: keep long requests intact"
 }

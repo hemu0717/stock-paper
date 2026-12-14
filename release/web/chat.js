@@ -87,7 +87,8 @@ $('chatSend').onclick = () => {
   const a = appInfo();
   const body = `${text}\n\n---\n_Sent from the Stock Paper app${a ? ` ${a.versionName}, screens v${a.webVersion}` : ''}._\n\n<details><summary>My models right now</summary>\n\n\`\`\`json\n${JSON.stringify(modelSnapshot())}\n\`\`\`\n</details>`;
   const title = text.length > 70 ? text.slice(0, 67) + '...' : text;
-  const url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  let url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  if (url.length > 6000) url = `https://github.com/${REPO}/issues/new?labels=app-request&title=${encodeURIComponent(title)}&body=${encodeURIComponent(text + '\n\n---\n_Sent from the Stock Paper app._')}`; // very long links get cut by phones
   window.location.href = url; // opens GitHub; tap "Submit new issue" there
   $('chatIn').value = '';
   $('chatHint').textContent = 'Tap "Submit new issue" on the GitHub page, then come back here. Claude checks every hour from 8 AM to 11 PM.';
