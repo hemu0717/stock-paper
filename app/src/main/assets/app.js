@@ -36,11 +36,16 @@ function httpGet(url) {
   if (window.Native) return new Promise((res, rej) => { const id = 'r' + (++seq); pending[id] = { res, rej }; window.Native.get(id, url); });
   // Web version (iPhone): go through the price helper. Local preview: through a local proxy.
   const list = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? ['/proxy?url='] : (window.PRICE_PROXIES || []);
-  const tryAt = i => i >= list.length ? Promise.reject(new Error('Prices unavailable right now'))
-    : fetch(list[i] + encodeURIComponent(url)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then(t => { if (t.trim()[0] !== '{') throw new Error('bad reply'); window.PRICE_PROXIES && i && list.unshift(list.splice(i, 1)[0]); return t; })
-      .catch(() => tryAt(i + 1));
-  return tryAt(0);
+  // Ask every relay at once and take the first good answer (a slow or blocked relay no longer stalls the chart).
+  const one = base => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    return fetch(base + encodeURIComponent(url), { signal: ctl.signal }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(x => { if (x.trim()[0] !== '{') throw new Error('bad reply'); return x; }).finally(() => clearTimeout(t));
+  };
+  return new Promise((res, rej) => {
+    let left = list.length; if (!left) return rej(new Error('Prices unavailable right now'));
+    list.forEach(b => one(b).then(res, () => { if (--left === 0) rej(new Error('Prices unavailable right now. Check your connection and tap Retry')); }));
+  });
 }
 const ysym = s => s.startsWith('^') ? s : s + '.NS';
 const disp = s => s === '^NSEI' ? 'NIFTY 50' : s.replace(/^\^/, '');
@@ -167,7 +172,7 @@ const PERIODS = {
 };
 const isDaily = () => PERIODS[interval][0] === '1d';
 const isIntraday = () => /m$/.test(PERIODS[interval][0]);
-let chartSym = null, interval = '1D', bars = [];
+let chartSym = null, interval = '1D', bars = [], loadSeq = 0;
 const on = { ema20: false, sma50: true, sma200: true, vol: true, rsi: true, sig: true };
 
 function resizeCharts() { /* charts resize themselves (autoSize) */ }
@@ -183,11 +188,11 @@ function openChart(sym) {
 }
 
 async function loadChart(fit) {
-  const [iv, rg] = PERIODS[interval]; const sym = chartSym;
-  $('chartMsg').textContent = 'Loading...';
+  const [iv, rg] = PERIODS[interval]; const sym = chartSym, my = ++loadSeq;
+  $('chartMsg').innerHTML = '<span class="muted">Loading...</span>';
   try {
     const res = await fetchChart(sym, iv, rg);
-    if (sym !== chartSym) return;
+    if (sym !== chartSym || my !== loadSeq) return;
     bars = res.bars; const daily = !isIntraday();
     main.applyOptions({ timeScale: { timeVisible: !daily } });
     $('candleInfo').textContent = 'Each candle = ' + PERIODS[interval][3];
@@ -201,15 +206,17 @@ async function loadChart(fit) {
     updateChartHeader();
     $('chartMsg').textContent = daily ? '' : 'Times in IST.';
     showLive();
-  } catch (e) { $('chartMsg').textContent = 'Could not load chart: ' + e.message; }
+  } catch (e) { if (my !== loadSeq) return; $('chartMsg').innerHTML = 'Could not load chart: ' + esc(e.message) + ' <button class="link" id="retryChart">Retry</button>'; $('retryChart').onclick = () => loadChart(true); }
 }
 
 function drawIndicators() {
   const c = bars.map(b => b.close);
   const put = (series, vals, visible) => series.setData(visible ? bars.map((b, i) => vals[i] == null ? { time: b.time } : { time: b.time, value: vals[i] }) : []);
   put(lines.ema20, Ind.ema(c, 20), on.ema20);
-  put(lines.sma50, Ind.sma(c, 50), on.sma50);
-  put(lines.sma200, Ind.sma(c, 200), on.sma200);
+  const avg = !isIntraday(); // 50 and 200 candle averages only mean something on daily or weekly candles
+  put(lines.sma50, Ind.sma(c, 50), on.sma50 && avg);
+  put(lines.sma200, Ind.sma(c, 200), on.sma200 && avg);
+  document.querySelectorAll('#indic [data-k="sma50"],#indic [data-k="sma200"]').forEach(b => b.classList.toggle('off', !avg));
   volume.applyOptions({ visible: on.vol });
   $('chartRsi').style.display = on.rsi ? '' : 'none';
   put(rsiLine, Ind.rsi(c, 14), true);
@@ -223,8 +230,8 @@ function drawIndicators() {
   } else candles.setMarkers([]);
   const L = [];
   if (on.ema20) L.push('<span style="color:#f472b6">EMA20</span>');
-  if (on.sma50) L.push('<span style="color:#fbbf24">SMA50</span>');
-  if (on.sma200) L.push('<span style="color:#38bdf8">SMA200</span>');
+  if (on.sma50 && avg) L.push('<span style="color:#fbbf24">SMA50</span>');
+  if (on.sma200 && avg) L.push('<span style="color:#38bdf8">SMA200</span>');
   if (on.rsi) L.push('<span style="color:#a78bfa">RSI14</span>');
   if (on.sig && isDaily() && m) L.push(`<span>Signals: ${esc(m.name)}</span>`);
   $('legend').innerHTML = L.join(' · ');

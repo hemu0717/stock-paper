@@ -1,5 +1,5 @@
 {
-  "webVersion": 10,
+  "webVersion": 11,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Fix 1M chart, backup price server"
+  "notes": ""
 }

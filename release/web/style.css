@@ -83,3 +83,16 @@ textarea { width:100%; background:#0b1222; color:var(--text); border:1px solid v
 nav button { font-size:12px; }
 #chatTpl button { white-space:normal; text-align:left; }
 a { color:var(--acc); }
+
+/* v11 layout fixes */
+.chart { height:44vh; min-height:240px; max-height:420px; }
+.chart.rsi { height:90px; min-height:90px; }
+.chips { flex-wrap:wrap; overflow:visible; }
+.chips button.off { opacity:0.35; text-decoration:line-through; }
+#chartMsg { min-height:18px; margin:4px 0; }
+#chartMsg .link { padding:0 6px; font-weight:700; }
+.legend { white-space:normal; }
+main { padding-bottom:90px; overflow-x:hidden; }
+.zoom { white-space:nowrap; }
+#candleInfo { flex:1; min-width:0; }
+.ohlc { word-break:break-word; }
