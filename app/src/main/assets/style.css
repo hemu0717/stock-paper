@@ -50,3 +50,10 @@ th { color:var(--muted); font-weight:600; }
 
 .row.gap input { width:auto; }
 select { flex:1; }
+
+.zoom button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:4px 12px; margin-left:6px; font-size:15px; font-weight:700; }
+.ohlc { min-height:18px; font-variant-numeric:tabular-nums; color:var(--text); }
+.live { color:var(--up); font-weight:700; }
+.live::before { content:'●'; margin-right:5px; animation:blink 1.2s infinite; }
+@keyframes blink { 50% { opacity:0.2; } }
+details summary { cursor:pointer; }

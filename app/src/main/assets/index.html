@@ -30,19 +30,30 @@
       <div><div id="cSym" class="h1">-</div><div id="cName" class="small muted"></div></div>
       <div class="right"><div id="cPrice" class="h1">-</div><div id="cChg" class="small"></div></div>
     </div>
+    <div id="liveBadge" class="small"></div>
     <div class="chips" id="intervals">
-      <button data-i="1m">1m</button><button data-i="5m">5m</button><button data-i="15m">15m</button>
-      <button data-i="1h">1h</button><button data-i="1D" class="on">1D</button><button data-i="1W">1W</button>
+      <button data-i="1D" class="on">1D</button><button data-i="1W">1W</button><button data-i="1M">1M</button>
+      <button data-i="6M">6M</button><button data-i="1Y">1Y</button><button data-i="5Y">5Y</button>
     </div>
     <div class="chips small" id="indic">
       <button data-k="ema20">EMA 20</button><button data-k="sma50" class="on">SMA 50</button>
       <button data-k="sma200" class="on">SMA 200</button><button data-k="vol" class="on">Volume</button>
       <button data-k="rsi" class="on">RSI</button><button data-k="sig" class="on">Model signals</button>
     </div>
+    <div class="row between small"><span id="candleInfo" class="muted"></span>
+      <span class="zoom"><button id="zOut">−</button><button id="zIn">+</button><button id="zFit">Reset</button></span></div>
+    <div id="ohlc" class="ohlc small"></div>
     <div id="legend" class="legend small"></div>
     <div id="chartMain" class="chart"></div>
     <div id="chartRsi" class="chart rsi"></div>
     <div id="chartMsg" class="small muted"></div>
+    <p class="small muted">Pinch or use + and − to zoom, drag to scroll back in time, tap a candle to see its prices.</p>
+    <details class="card small"><summary><b>How to read the candles</b></summary>
+      <p>Each candle is one slice of time (the size is shown above the chart). <span class="up">Green</span>: the price closed higher than it opened. <span class="down">Red</span>: it closed lower.</p>
+      <p>The thick body runs from the open to the close. The thin lines (wicks) reach the highest and lowest prices in that slice.</p>
+      <p>Lines: <span style="color:#fbbf24">SMA 50</span> and <span style="color:#38bdf8">SMA 200</span> are the average price of the last 50 and 200 candles. RSI below the chart runs 0 to 100: under 30 means it fell fast (oversold), over 70 means it rose fast (overbought). Bars at the bottom are volume (shares traded).</p>
+      <p>B and S arrows on 6M and 1Y show where your selected model would buy and sell.</p>
+    </details>
 
     <div class="card">
       <div class="row between"><b>Paper trade</b><span id="hold" class="small muted"></span></div>

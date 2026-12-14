@@ -138,7 +138,7 @@ const LW = window.LightweightCharts;
 const theme = {
   layout: { background: { type: 'solid', color: '#0f172a' }, textColor: '#94a3b8', fontSize: 11 },
   grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
-  rightPriceScale: { borderColor: '#334155' }, timeScale: { borderColor: '#334155', timeVisible: true, secondsVisible: false },
+  rightPriceScale: { borderColor: '#334155', minimumWidth: 72 }, timeScale: { borderColor: '#334155', timeVisible: true, secondsVisible: false },
   crosshair: { mode: 0 }, autoSize: true,
 };
 const main = LW.createChart($('chartMain'), theme);
@@ -156,7 +156,13 @@ let syncing = false;
 main.timeScale().subscribeVisibleLogicalRangeChange(r => { if (!syncing && r) { syncing = true; rsiChart.timeScale().setVisibleLogicalRange(r); syncing = false; } });
 rsiChart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (!syncing && r) { syncing = true; main.timeScale().setVisibleLogicalRange(r); syncing = false; } });
 
-const INTERVALS = { '1m': ['1m', '1d'], '5m': ['5m', '5d'], '15m': ['15m', '1mo'], '1h': ['60m', '3mo'], '1D': ['1d', '10y'], '1W': ['1wk', '10y'] };
+/* Period buttons: [Yahoo candle size, how much history to fetch (extra for the averages), days to show, label] */
+const PERIODS = {
+  '1D': ['5m', '5d', 0, '5 minutes'], '1W': ['15m', '1mo', 7, '15 minutes'], '1M': ['60m', '6mo', 30, '1 hour'],
+  '6M': ['1d', '2y', 182, '1 day'], '1Y': ['1d', '2y', 365, '1 day'], '5Y': ['1wk', '10y', 1826, '1 week'],
+};
+const isDaily = () => PERIODS[interval][0] === '1d';
+const isIntraday = () => /m$/.test(PERIODS[interval][0]);
 let chartSym = null, interval = '1D', bars = [];
 const on = { ema20: false, sma50: true, sma200: true, vol: true, rsi: true, sig: true };
 
@@ -173,24 +179,24 @@ function openChart(sym) {
 }
 
 async function loadChart(fit) {
-  const [iv, rg] = INTERVALS[interval]; const sym = chartSym;
+  const [iv, rg] = PERIODS[interval]; const sym = chartSym;
   $('chartMsg').textContent = 'Loading...';
   try {
     const res = await fetchChart(sym, iv, rg);
     if (sym !== chartSym) return;
-    bars = res.bars; const daily = interval === '1D' || interval === '1W';
+    bars = res.bars; const daily = !isIntraday();
     main.applyOptions({ timeScale: { timeVisible: !daily } });
+    $('candleInfo').textContent = 'Each candle = ' + PERIODS[interval][3];
     candles.setData(bars);
     volume.setData(bars.map(b => ({ time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)' })));
     drawIndicators();
-    if (fit) {
-      const n = bars.length, show = daily ? (interval === '1D' ? 180 : 150) : Math.min(n, 150);
-      main.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - show), to: n + 3 });
-    }
+    if (fit) fitPeriod();
+    showOhlc(bars[bars.length - 1]);
     if (res.meta.regularMarketPrice != null) quotes[sym] = Object.assign(quotes[sym] || {}, { price: res.meta.regularMarketPrice, time: res.meta.regularMarketTime });
     if (!quotes[sym].prev) await fetchQuote(sym).catch(() => null);
     updateChartHeader();
-    $('chartMsg').textContent = daily ? '' : 'Intraday candles. Times in IST.';
+    $('chartMsg').textContent = daily ? '' : 'Times in IST.';
+    showLive();
   } catch (e) { $('chartMsg').textContent = 'Could not load chart: ' + e.message; }
 }
 
@@ -205,7 +211,7 @@ function drawIndicators() {
   put(rsiLine, Ind.rsi(c, 14), true);
   // Model signals only make sense on daily candles
   const m = modelFor(chartSym);
-  if (on.sig && interval === '1D' && m.type !== 'off' && bars.length > 210) {
+  if (on.sig && isDaily() && m.type !== 'off' && bars.length > 210) {
     const { why } = Models[m.type].run(bars, paramsFor(chartSym));
     const marks = [];
     why.forEach((r, i) => { if (r) { const buy = r.startsWith('Buy'); marks.push({ time: bars[i].time, position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#f87171', shape: buy ? 'arrowUp' : 'arrowDown', text: buy ? 'B' : 'S' }); } });
@@ -216,9 +222,47 @@ function drawIndicators() {
   if (on.sma50) L.push('<span style="color:#fbbf24">SMA50</span>');
   if (on.sma200) L.push('<span style="color:#38bdf8">SMA200</span>');
   if (on.rsi) L.push('<span style="color:#a78bfa">RSI14</span>');
-  if (on.sig && interval === '1D' && m.type !== 'off') L.push(`<span>Signals: ${Models[m.type].name}</span>`);
+  if (on.sig && isDaily() && m.type !== 'off') L.push(`<span>Signals: ${Models[m.type].name}</span>`);
   $('legend').innerHTML = L.join(' · ');
 }
+
+function fitPeriod() {
+  if (!bars.length) return;
+  const last = bars[bars.length - 1].time, days = PERIODS[interval][2];
+  let from;
+  if (days === 0) { const day = Math.floor(last / 86400); from = bars.find(b => Math.floor(b.time / 86400) === day).time; } // the latest session
+  else from = last - days * 86400;
+  let i = bars.findIndex(b => b.time >= from); if (i < 0) i = 0;
+  main.timeScale().setVisibleLogicalRange({ from: i - 0.5, to: bars.length + 1 });
+}
+function zoom(f) {
+  const r = main.timeScale().getVisibleLogicalRange(); if (!r) return;
+  const width = (r.to - r.from) * f, to = r.to;
+  main.timeScale().setVisibleLogicalRange({ from: Math.min(to - 8, to - width), to });
+}
+$('zIn').onclick = () => zoom(0.6);
+$('zOut').onclick = () => zoom(1.6);
+$('zFit').onclick = fitPeriod;
+
+function showLive() {
+  const el = $('liveBadge');
+  if (marketOpen()) { el.innerHTML = '<span class="live">LIVE</span> <span class="muted">· chart updates every 15 seconds</span>'; }
+  else el.innerHTML = '<span class="muted">Market closed · showing the last session · live updates from 9:15 AM IST</span>';
+}
+
+/* Tap or touch a candle: show its open, high, low, close */
+function showOhlc(b) {
+  if (!b) { $('ohlc').innerHTML = ''; return; }
+  const d = new Date((b.time) * 1000), ds = isIntraday()
+    ? d.toLocaleString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
+  const ch = (b.close / b.open - 1) * 100;
+  $('ohlc').innerHTML = `<span class="muted">${ds}</span> O ${fmt(b.open)} H ${fmt(b.high)} L ${fmt(b.low)} C <span class="${cls(ch)}">${fmt(b.close)} (${pct(ch)})</span>`;
+}
+main.subscribeCrosshairMove(p => {
+  const b = p && p.time != null ? bars.find(x => x.time === p.time) : null;
+  showOhlc(b || bars[bars.length - 1]);
+});
 
 function updateChartHeader() {
   const q = quotes[chartSym]; if (!q) return;
@@ -230,9 +274,9 @@ function updateChartHeader() {
 /* Live chart refresh: pull the latest candles and update only the newest ones */
 async function liveChartTick() {
   if (tab !== 'chart' || !chartSym || !marketOpen() || !bars.length) return;
-  const [iv, rg] = INTERVALS[interval];
+  const iv = PERIODS[interval][0];
   try {
-    const res = await fetchChart(chartSym, iv, interval === '1D' || interval === '1W' ? '5d' : '1d');
+    const res = await fetchChart(chartSym, iv, isIntraday() ? '1d' : '5d');
     const lastT = bars[bars.length - 1].time;
     for (const b of res.bars) {
       if (b.time < lastT) continue;
@@ -408,6 +452,6 @@ setInterval(() => {
   ticks++;
   if (marketOpen() ? ticks % 3 === 0 : ticks % 60 === 0) refreshQuotes(); // every 15 s when open, 5 min when closed
   if (ticks % 3 === 0) liveChartTick();
-  showMarket();
+  showMarket(); if (tab === 'chart') showLive();
 }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQuotes(); });
