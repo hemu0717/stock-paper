@@ -2,9 +2,16 @@
   "start_cash": 100000.0,
   "cash": 100000.0,
   "positions": {},
-  "pending": [],
+  "pending": [
+    {
+      "date": "2026-12-16",
+      "sym": "RELIANCE",
+      "side": "BUY",
+      "reason": "Buy: below 200d avg (1312.03), RSI 31"
+    }
+  ],
   "trades": [],
-  "last_date": "2026-12-15",
+  "last_date": "2026-12-16",
   "start_date": "2026-12-14",
   "bench_start": 25921.80078125
 }
