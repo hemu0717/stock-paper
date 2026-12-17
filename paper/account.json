@@ -1,17 +1,27 @@
 {
   "start_cash": 100000.0,
-  "cash": 100000.0,
-  "positions": {},
-  "pending": [
+  "cash": 80112.61399121094,
+  "positions": {
+    "RELIANCE": {
+      "qty": 16,
+      "avg": 1241.0999755859375,
+      "date": "2026-12-17"
+    }
+  },
+  "pending": [],
+  "trades": [
     {
-      "date": "2026-12-16",
+      "date": "2026-12-17",
       "sym": "RELIANCE",
       "side": "BUY",
+      "qty": 16,
+      "px": 1241.0999755859375,
+      "cost": 29.7863994140625,
+      "pnl": null,
       "reason": "Buy: below 200d avg (1312.03), RSI 31"
     }
   ],
-  "trades": [],
-  "last_date": "2026-12-16",
+  "last_date": "2026-12-17",
   "start_date": "2026-12-14",
   "bench_start": 25921.80078125
 }
