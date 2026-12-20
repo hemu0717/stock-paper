@@ -17,8 +17,15 @@ No broker connection, no real orders.
 Builds must be signed with the same key every time, or Android refuses the update. The key is kept outside this repo.
 
 ## Requests from the app (Ask Claude)
-The app opens a GitHub issue labelled `app-request` (author must be `hemu0717`). Claude checks hourly 8 AM to 11 PM IST,
-replies on the issue (shown in the app) and closes it when done.
+The app opens a GitHub issue labelled `app-request` (author must be `hemu0717`). The `Ask Claude now` workflow
+(`.github/workflows/ask-claude-now.yml`) wakes Claude straight away when a request is opened or you reply on it, and marks it
+`in-progress`, which the app shows as "In progress". It needs the repository secret `CLAUDE_ASK_TOKEN` (the API token of the
+"Ask Claude requests from the app" scheduled task). The hourly check stays as a fallback. Claude replies on the issue (shown in
+the app) and closes it when done.
+
+## Claude's paper account
+The daily paper run (`research/paper_trader.py`) saves its virtual account to `paper/account.json`. The app's Portfolio tab
+reads that file and shows it at the top as "Claude's paper account", read-only.
 
 Model changes reach phones through `remote/commands.json`, applied once per `id`:
 ```json

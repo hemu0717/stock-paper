@@ -1,5 +1,5 @@
 {
-  "webVersion": 11,
+  "webVersion": 12,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": ""
+  "notes": "Claude's paper account on Portfolio; Ask Claude starts right away"
 }
