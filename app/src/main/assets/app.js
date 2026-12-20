@@ -338,6 +338,7 @@ $('sellBtn').onclick = () => { const r = trade(chartSym, 'SELL', parseInt($('qty
 
 function renderPortfolio() {
   if (typeof renderLeaderboard === 'function') renderLeaderboard();
+  renderClaudeAcct(); loadClaudeAcct();
   const eq = equity(), pnl = eq - acct.start;
   $('pEquity').textContent = rupee(eq);
   $('pPnl').innerHTML = `<span class="${cls(pnl)}">${rupee(pnl)} (${pct(pnl / acct.start * 100)})</span> <span class="small muted">since start with ${rupee(acct.start)}</span>`;
@@ -354,6 +355,44 @@ function renderPortfolio() {
       <div class="small muted">${t.auto ? 'Auto · ' : ''}${t.reason}${t.pnl != null ? ` · P&amp;L <span class="${cls(t.pnl)}">${rupee(t.pnl)}</span>` : ''} · costs ${rupee(t.cost, 2)}</div></div>`;
   }).join('') : '<p class="small muted">No trades yet.</p>';
 }
+/* ---------- Claude's paper account ----------
+   The daily paper run (virtual money, research/paper_trader.py) saves its account to paper/account.json in the repo.
+   Shown here read-only, valued at live prices when the app has them. */
+const PAPER_URL = 'https://raw.githubusercontent.com/hemu0717/stock-paper/main/paper/account.json';
+let claudeAcct = load('claudeAcct', null), claudeAt = 0;
+async function loadClaudeAcct() {
+  if (Date.now() - claudeAt < 120000 && claudeAcct) return;
+  try {
+    const r = await fetch(PAPER_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    claudeAcct = await r.json(); claudeAt = Date.now(); save('claudeAcct', claudeAcct);
+    await Promise.all(Object.keys(claudeAcct.positions || {}).filter(s => !lastPrice(s)).map(s => fetchQuote(s).catch(() => null)));
+  } catch (e) { if (!claudeAcct) { $('pClaude').innerHTML = '<p class="small muted">Could not load Claude\'s paper account. Check your internet.</p>'; return; } }
+  renderClaudeAcct();
+}
+function renderClaudeAcct() {
+  const a = claudeAcct; if (!a) return;
+  const pos = Object.entries(a.positions || {});
+  const eq = pos.reduce((v, [s, p]) => v + p.qty * (lastPrice(s) || p.avg), a.cash), pnl = eq - a.start_cash;
+  const n = lastPrice('^NSEI'), nret = a.bench_start && n ? (n / a.bench_start - 1) * 100 : null;
+  const holds = pos.length ? '<table><tr><th>Stock</th><th>Qty</th><th>Avg</th><th>Price</th><th>P&amp;L</th></tr>' + pos.map(([s, p]) => {
+    const px = lastPrice(s) || p.avg, g = (px - p.avg) * p.qty;
+    return `<tr data-s="${esc(s)}"><td>${esc(disp(s))}<br><span class="small muted">since ${esc(p.date || '')}</span></td><td>${p.qty}</td><td>${fmt(p.avg)}</td><td>${fmt(px)}</td><td class="${cls(g)}">${rupee(g)}<br><span class="small">${pct((px / p.avg - 1) * 100)}</span></td></tr>`;
+  }).join('') + '</table>' : '<p class="small muted">Claude holds no stocks right now.</p>';
+  const queued = (a.pending || []).map(o => `<div class="small">Queued for next open: <b>${esc(o.side || '')} ${o.qty || ''} ${esc(disp(o.sym || ''))}</b>${o.reason ? ' · ' + esc(o.reason) : ''}</div>`).join('');
+  const trades = (a.trades || []).slice(-10).reverse().map(t => `<div class="trade"><div class="row between"><b class="${t.side === 'BUY' ? 'up' : 'down'}">${esc(t.side)} ${t.qty} ${esc(disp(t.sym))} @ ${fmt(t.px)}</b><span class="small muted">${esc(t.date || '')}</span></div>
+      <div class="small muted">${esc(t.reason || '')}${t.pnl != null ? ` · P&amp;L <span class="${cls(t.pnl)}">${rupee(t.pnl)}</span>` : ''} · costs ${rupee(t.cost || 0, 2)}</div></div>`).join('');
+  $('pClaude').innerHTML = `<div class="card">
+      <div class="small muted">Account value (virtual) · traded by Claude's daily run</div>
+      <div class="big">${rupee(eq)}</div>
+      <div><span class="${cls(pnl)}">${rupee(pnl)} (${pct(pnl / a.start_cash * 100)})</span> <span class="small muted">since ${esc(a.start_date || 'start')} with ${rupee(a.start_cash)}${nret == null ? '' : ` · Nifty ${pct(nret)}`}</span></div>
+      <div class="row between small muted"><span>Cash ${rupee(a.cash)}</span><span>Invested ${rupee(eq - a.cash)}</span></div>
+      ${queued}
+      <div class="small muted">Updated after the market closes${a.last_date ? ', last on ' + esc(a.last_date) : ''}. You can't trade this account; it is Claude's.</div>
+    </div>${holds}${trades ? '<div class="small muted" style="margin-top:8px">Claude\'s recent trades</div>' + trades : ''}`;
+}
+$('pClaude').onclick = e => { const r = e.target.closest('tr[data-s]'); if (r) openChart(r.dataset.s); };
+
 $('pHold').onclick = e => { const r = e.target.closest('tr[data-s]'); if (r) openChart(r.dataset.s); };
 let resetArm = 0;
 $('resetBtn').onclick = () => {
