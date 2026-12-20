@@ -1,7 +1,7 @@
 # Wakes Claude as soon as a request (or a reply to Claude) arrives from the app's Ask Claude tab,
 # instead of waiting for the hourly check. The hourly check stays as a fallback.
 #
-# Needs one repository secret: CLAUDE_ASK_TOKEN, the API token of the "Ask Claude requests from the app"
+# Needs one repository secret: CLAUDE_ASK_TOKEN, the API token of the "Ask Claude app request (instant)"
 # scheduled task (claude.ai/code/routines > that task > Edit > Trigger + > API > Generate token).
 # Optional repository variable CLAUDE_ASK_TRIGGER_ID if that task is ever replaced.
 name: Ask Claude now
@@ -34,7 +34,7 @@ jobs:
       - name: Wake Claude
         env:
           TOKEN: ${{ secrets.CLAUDE_ASK_TOKEN }}
-          TRIGGER_ID: ${{ vars.CLAUDE_ASK_TRIGGER_ID || 'trig_01E5hEno6bWdCQngH2MmqV7H' }}
+          TRIGGER_ID: ${{ vars.CLAUDE_ASK_TRIGGER_ID || 'trig_01Bz4oMCeUuw9uiZqmhtSo3c' }}
           ISSUE: ${{ github.event.issue.number }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
