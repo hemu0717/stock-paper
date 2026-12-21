@@ -1,5 +1,30 @@
 # Paper trading journal (virtual money)
 
+## 2026-12-21
+
+Account ₹99,881 (-0.12%) · Nifty buy-and-hold ₹98,614 (-1.39%) · cash ₹80,113
+
+**Filled today**
+
+- none
+
+**Model view after today's close**
+
+| Stock | Model | Action | Why |
+| --- | --- | --- | --- |
+| RELIANCE | Buy the dip | hold | close 1,235.50, below 200d avg 1,309.47, RSI 31 (buys under 35, sells over 65) |
+| HDFCBANK | Buy the dip | wait | close 868.45, above 200d avg 768.57, RSI 62 (buys under 35, sells over 65) |
+| INFY | Buy the dip | wait | close 1,115.00, below 200d avg 1,120.92, RSI 43 (buys under 35, sells over 65) |
+| MARUTI | Buy the dip | wait | close 13,639.00, above 200d avg 13,051.72, RSI 58 (buys under 35, sells over 65) |
+| SUNPHARMA | Buy the dip | wait | close 2,160.00, above 200d avg 1,846.04, RSI 76 (buys under 35, sells over 65) |
+| ITC | Trend | BUY at next open | close 301.00, 50d avg 284.94 vs 200d avg 284.68 (uptrend) |
+
+**Holdings**
+
+| Stock | Qty | Avg | Close | P&L |
+| --- | --- | --- | --- | --- |
+| RELIANCE | 16 | 1,241.10 | 1,235.50 | ₹-90 |
+
 ## 2026-12-18
 
 Account ₹100,049 (+0.05%) · Nifty buy-and-hold ₹99,254 (-0.75%) · cash ₹80,113
