@@ -1,5 +1,5 @@
 {
-  "webVersion": 12,
+  "webVersion": 13,
   "minNativeVersion": 3,
   "files": [
     "LICENSE-lightweight-charts.txt",
@@ -19,5 +19,5 @@
   "apkVersionCode": 3,
   "apkVersionName": "0.3",
   "apkFile": "StockPaper.apk",
-  "notes": "Claude's paper account on Portfolio; Ask Claude starts right away"
+  "notes": "Candle prediction with parameter percentages, re-tuned every day"
 }

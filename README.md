@@ -36,4 +36,7 @@ Model changes reach phones through `remote/commands.json`, applied once per `id`
   {"op": "resetAccount", "match": {"name": "X"}},
   {"op": "note", "text": "shown to the user"}]}]}
 ```
+Model types: `dip`, `trend`, `score` (you set the factor weights) and `predict` (re-learns the factor percentages every day from past prices;
+params `use` (factors switched off, e.g. `{"calm": false}`), `horizon`, `learnDays`, `buyAt`, `sellAt`, `stopPct`).
+
 New factors or features need code: change `app/src/main/assets/`, bump `web-version.txt`, run `tools/publish.sh`.

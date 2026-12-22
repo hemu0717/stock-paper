@@ -22,9 +22,15 @@ if (!lab) {
   ];
   save('lab', lab);
 }
+// Added once to phones that already have saved models (screens v13)
+if (!load('seedPredict', false)) {
+  if (!lab.some(m => m.type === 'predict')) { lab.push(makeModel('predict', 'Candle prediction', ALL_STOCKS)); save('lab', lab); }
+  save('seedPredict', true);
+}
 const saveLab = () => save('lab', lab);
 const byId = id => lab.find(m => m.id === id);
-const TYPE_NAMES = { dip: 'Buy the dip', trend: 'Trend', score: 'Factor score' };
+const TYPE_NAMES = { dip: 'Buy the dip', trend: 'Trend', score: 'Factor score', predict: 'Candle prediction' };
+const histRange = m => m.type === 'predict' ? '5y' : '2y'; // the prediction model needs more days to learn from
 
 /* ---------- Data cache (daily bars) ---------- */
 const dailyCache = {};
@@ -49,10 +55,11 @@ function modelLog(m, msg) { m.log.unshift({ t: Date.now(), msg }); m.log = m.log
 async function runModel(m) {
   if (!Models[m.type]) return 0;
   let did = 0;
-  const ctx = await getCtx('2y').catch(() => null);
+  const ctx = await getCtx(histRange(m)).catch(() => null);
+  if (m.type === 'predict' && !ctx) { modelLog(m, 'Could not load Nifty prices, so no predictions this time'); saveLab(); return 0; }
   for (const sym of m.syms) {
     try {
-      const b = await daily(sym, '2y');
+      const b = await daily(sym, histRange(m));
       if (!lastPrice(sym)) await fetchQuote(sym);
       const { want, why } = Models[m.type].run(b, m.params, ctx);
       const wantNow = want[want.length - 1];
@@ -124,7 +131,7 @@ function renderLab() {
         <div class="small muted">${TYPE_NAMES[m.type]} · ${m.syms.map(disp).join(', ') || 'no stocks'} · ${m.auto ? '<span class="up">auto on</span>' : 'auto off'}${m.parentId && byId(m.parentId) ? ' · cloned from ' + esc(byId(m.parentId).name) : ''}</div></div>`;
     }).join('')}
     <div class="card"><b>New model</b><p class="small muted">Start from a template. You can change everything afterwards.</p>
-      <div class="row gap"><button class="btn ghost2" data-new="dip">Buy the dip</button><button class="btn ghost2" data-new="trend">Trend</button><button class="btn ghost2" data-new="score">Factor score</button></div></div>`;
+      <div class="row gap"><button class="btn ghost2" data-new="dip">Buy the dip</button><button class="btn ghost2" data-new="trend">Trend</button><button class="btn ghost2" data-new="score">Factor score</button><button class="btn ghost2" data-new="predict">Candle prediction</button></div></div>`;
   $('runAll').onclick = () => runAllModels(true);
   $('labList').querySelectorAll('[data-m]').forEach(el => el.onclick = () => openModel(el.dataset.m));
   $('labList').querySelectorAll('[data-new]').forEach(el => el.onclick = () => {
@@ -143,6 +150,10 @@ function paramsHtml(m) {
   const p = m.params;
   if (m.type === 'dip') return `<div class="params">${num('rsiBuy', 'Buy when RSI below', p.rsiBuy)}${num('rsiSell', 'Sell when RSI above', p.rsiSell)}${num('stopPct', 'Stop-loss %', p.stopPct)}${num('_size', 'Money per buy %', m.sizePct, 1)}</div>`;
   if (m.type === 'trend') return `<div class="params">${num('fast', 'Fast average (days)', p.fast, 1)}${num('slow', 'Slow average (days)', p.slow, 1)}${num('_size', 'Money per buy %', m.sizePct, 1)}</div>`;
+  if (m.type === 'predict') return `<p class="small muted">Tap a parameter to leave it out or bring it back. The percentages are worked out again every day; see them under Today.</p>
+    <div class="chips wrap">${Object.entries(Factors).map(([k, f]) => `<button data-use="${k}" class="${p.use[k] !== false ? 'on' : ''}">${f.name}</button>`).join('')}</div>
+    <div class="params">${num('horizon', 'Predict how many days ahead', p.horizon, 1)}${num('learnDays', 'Learn from last (days)', p.learnDays, 50)}${num('buyAt', 'Buy when chance at least %', p.buyAt)}${num('sellAt', 'Sell when chance at most %', p.sellAt)}
+      ${num('stopPct', 'Stop-loss % (0 = off)', p.stopPct)}${num('_size', 'Money per buy %', m.sizePct, 1)}</div>`;
   const tot = Object.values(p.weights).reduce((s, v) => s + (v > 0 ? v : 0), 0) || 1;
   return `<p class="small muted">Drag to set how much each factor counts. The % on the right is its share of the score.</p>
     ${Object.entries(Factors).map(([k, f]) => {
@@ -195,8 +206,16 @@ function renderDetail() {
   $('labDetail').querySelectorAll('.chips [data-s]').forEach(b => b.onclick = () => {
     const s = b.dataset.s; m.syms = m.syms.includes(s) ? m.syms.filter(x => x !== s) : m.syms.concat(s); saveLab(); changed(m);
   });
+  $('labDetail').querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
+    const k = b.dataset.use, off = m.params.use[k] === false;
+    if (!off && Object.keys(Factors).filter(x => m.params.use[x] !== false).length < 2) { toast('Keep at least one parameter'); return; }
+    if (off) delete m.params.use[k]; else m.params.use[k] = false;
+    saveLab(); changed(m);
+  });
   $('labDetail').querySelectorAll('[data-p]').forEach(inp => inp.onchange = () => {
-    const v = parseFloat(inp.value); if (isNaN(v)) return;
+    let v = parseFloat(inp.value); if (isNaN(v)) return;
+    if (inp.dataset.p === 'horizon') v = Math.min(60, Math.max(1, Math.round(v)));
+    if (inp.dataset.p === 'learnDays') v = Math.min(750, Math.max(100, Math.round(v)));
     if (inp.dataset.p === '_size') m.sizePct = Math.min(100, Math.max(1, v)); else m.params[inp.dataset.p] = v;
     saveLab(); changed(m);
   });
@@ -241,15 +260,15 @@ function tradesHtml(list, empty) {
 }
 
 /* Today's view: where each stock stands against the model's rules */
-const FCOL = { trend200: '#38bdf8', cross: '#0ea5e9', momentum: '#22c55e', oversold: '#a78bfa', volume: '#f59e0b', high52: '#f472b6', calc: '#94a3b8', calm: '#94a3b8', market: '#eab308' };
+const FCOL = { trend200: '#38bdf8', cross: '#0ea5e9', momentum: '#22c55e', oversold: '#a78bfa', volume: '#f59e0b', high52: '#f472b6', calc: '#94a3b8', calm: '#94a3b8', market: '#eab308', candle: '#fb7185', pressure: '#2dd4bf' };
 async function refreshToday() {
   const m = byId(openId); if (!m) return;
   const id = m.id;
   try {
-    const ctx = await getCtx('2y');
+    const ctx = await getCtx(histRange(m));
     const rows = [];
     for (const sym of m.syms) {
-      const b = await daily(sym, '2y');
+      const b = await daily(sym, histRange(m));
       const r = Models[m.type].run(b, m.params, ctx);
       const i = b.length - 1, held = !!m.acct.pos[sym], want = r.want[i];
       const act = want && !held ? '<b class="up">Buy signal</b>' : !want && held ? '<b class="down">Sell signal</b>' : held ? 'Holding' : 'Waiting';
@@ -257,6 +276,7 @@ async function refreshToday() {
       const c = b.map(x => x.close);
       if (m.type === 'dip') { const s = Ind.sma(c, 200)[i], rs = Ind.rsi(c, 14)[i]; detail = `Price ${fmt(c[i])} is ${c[i] < s ? 'below' : 'above'} its 200-day avg ${fmt(s)} · RSI ${fmt(rs, 0)} (buys under ${m.params.rsiBuy})`; }
       else if (m.type === 'trend') { const f = Ind.sma(c, m.params.fast)[i], s = Ind.sma(c, m.params.slow)[i]; detail = `${m.params.fast}-day avg ${fmt(f)} vs ${m.params.slow}-day avg ${fmt(s)}`; }
+      else if (m.type === 'predict') detail = predictHtml(b, r.pred, false);
       else {
         const sc = r.score[i], parts = r.parts[i];
         detail = sc == null ? 'Not enough history' : `Score <b>${fmt(sc, 0)}</b> (buys at ${m.params.buyAt}, sells at ${m.params.sellAt})
@@ -268,6 +288,42 @@ async function refreshToday() {
     todayOut = rows.join('') || '<p class="small muted">Pick at least one stock.</p>';
   } catch (e) { todayOut = `<p class="small down">Could not load: ${esc(e.message)}</p>`; }
   if (openId === id && $('mToday')) $('mToday').innerHTML = todayOut;
+}
+
+/* Prediction for the newest candle: chance, each parameter's percentage, and how past predictions did */
+function predictHtml(b, r, full) {
+  const i = b.length - 1, c = r.chance[i];
+  if (c == null) return '<p class="small muted">Not enough price history to predict this stock yet.</p>';
+  const rec = predictRecord(r), date = t => new Date(t * 1000).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short' });
+  const parts = r.info[i].slice().sort((x, y) => y.share - x.share);
+  const list = parts.map(x => `<div class="impact"><span>${Factors[x.k].name}</span><div class="ibar"><span style="width:${x.share}%;background:${FCOL[x.k]}"></span></div><b>${Math.round(x.share)}%</b></div>
+      <div class="small muted">${Math.abs(x.push) < 0.05 ? 'neutral today' : x.push > 0 ? `<span class="up">pushes the chance up ${fmt(x.push, 1)}</span>` : `<span class="down">pushes the chance down ${fmt(-x.push, 1)}</span>`}</div>`).join('');
+  const better = rec.hit > rec.alwaysUp;
+  const record = `Right ${fmt(rec.hit, 0)}% of the time over ${rec.n} past predictions. Always saying "up" was right ${fmt(rec.alwaysUp, 0)}%${better ? '.' : ', so this has not beaten a simple guess on this stock.'}`;
+  if (!full) return `Chance of being higher in ${r.h} trading days: <b>${fmt(c, 0)}%</b><details><summary class="small">Parameter percentages</summary>${list}</details><div class="small muted">${record}</div>`;
+  const bs = buySell(b[i]), t = bs.buy + bs.sell;
+  return `<div class="big ${c >= 50 ? 'up' : 'down'}">${fmt(c, 0)}% chance of rising</div>
+    <div class="small muted">Over the next ${r.h} trading days, from the ${date(b[i].time)} daily candle. Near 50% means no clear view.</div>
+    <p class="small"><b>Track record</b><br>${record}</p>
+    <p class="small"><b>Buying and selling that day (estimate)</b></p>
+    ${t ? `<div class="sbar"><span style="width:${bs.buy / t * 100}%;background:var(--up)"></span><span style="width:${bs.sell / t * 100}%;background:var(--down)"></span></div>
+    <div class="row between small"><span class="up">Buying ${fmt(bs.buy, 0)} shares (${Math.round(bs.buy / t * 100)}%)</span><span class="down">Selling ${fmt(bs.sell, 0)}</span></div>
+    <div class="small muted">Estimated from where the candle closed between its low and high. The free price feed gives only total volume, not real buyer and seller counts.</div>` : '<div class="small muted">No volume for this day yet.</div>'}
+    <p class="small"><b>What the prediction depends on</b></p>${list}
+    <details><summary class="small">Last 10 finished predictions</summary><table><tr><th>Day</th><th>Chance</th><th>Result</th><th></th></tr>${rec.last.map(x => `<tr><td>${date(b[x.i].time)}</td><td>${fmt(x.chance, 0)}%</td><td class="${x.up ? 'up' : 'down'}">${x.up ? 'rose' : 'fell'}</td><td>${x.ok ? 'right' : 'wrong'}</td></tr>`).join('')}</table></details>`;
+}
+let predSeq = 0;
+async function renderPrediction(sym) {
+  const el = $('predOut'), my = ++predSeq;
+  if (sym.startsWith('^')) { el.innerHTML = '<p class="small muted">Open a stock to see its prediction.</p>'; return; }
+  el.innerHTML = '<p class="small muted">Working out the prediction...</p>';
+  const m = modelsFor(sym).find(x => x.type === 'predict') || lab.find(x => x.type === 'predict');
+  let html;
+  try {
+    const [ctx, b] = await Promise.all([getCtx('5y'), daily(sym, '5y')]);
+    html = b.length ? predictHtml(b, predictSeries(b, m ? m.params : Models.predict.params, ctx), true) : '<p class="small muted">No daily prices for this stock.</p>';
+  } catch (e) { html = `<p class="small down">Could not predict: ${esc(e.message)}</p>`; }
+  if (my === predSeq) el.innerHTML = html;
 }
 
 /* Backtest every stock of the model over 10 years */
@@ -309,6 +365,11 @@ function variants(m) {
     set(`Fast average ${p.fast + 20} days`, 'Fast average', { fast: p.fast + 20 });
     set(`Slow average ${Math.max(p.fast + 10, p.slow - 50)} days`, 'Slow average', { slow: Math.max(p.fast + 10, p.slow - 50) });
     set(`Slow average ${p.slow + 50} days`, 'Slow average', { slow: p.slow + 50 });
+  } else if (m.type === 'predict') {
+    Object.keys(Factors).filter(k => p.use[k] !== false).forEach(k => set(`Without ${Factors[k].name}`, Factors[k].name, { use: Object.assign({}, p.use, { [k]: false }) }));
+    set(`Buy at ${p.buyAt - 3}%`, 'Buy level', { buyAt: p.buyAt - 3 }); set(`Buy at ${p.buyAt + 3}%`, 'Buy level', { buyAt: p.buyAt + 3 });
+    set(`Predict ${p.horizon * 2} days ahead`, 'Days ahead', { horizon: p.horizon * 2 });
+    if (p.stopPct > 0) set('No stop-loss', 'Stop-loss', { stopPct: 0 });
   } else {
     Object.keys(p.weights).filter(k => p.weights[k] > 0).forEach(k => { const w = clone(p.weights); w[k] = 0; set(`Without ${Factors[k].name}`, Factors[k].name, { weights: w }); });
     set(`Buy at ${p.buyAt - 10}`, 'Buy level', { buyAt: p.buyAt - 10 }); set(`Buy at ${p.buyAt + 10}`, 'Buy level', { buyAt: p.buyAt + 10 });

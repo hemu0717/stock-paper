@@ -184,7 +184,7 @@ document.querySelectorAll('#indic button').forEach(b => b.onclick = () => { on[b
 function openChart(sym) {
   chartSym = sym; const w = watch.find(x => x.sym === sym);
   $('cSym').textContent = disp(sym); $('cName').textContent = w ? w.name : '';
-  fillSigSelect(sym); show('chart'); loadChart(true); renderHolding();
+  fillSigSelect(sym); show('chart'); loadChart(true); renderHolding(); renderPrediction(sym);
 }
 
 async function loadChart(fit) {
@@ -222,7 +222,8 @@ function drawIndicators() {
   put(rsiLine, Ind.rsi(c, 14), true);
   // Model signals only make sense on daily candles
   const m = typeof sigDef === 'function' ? sigDef(chartSym) : null;
-  if (on.sig && isDaily() && m && bars.length > 210) {
+  if (on.sig && isDaily() && m && m.type === 'predict') drawPredictSignals(m);
+  else if (on.sig && isDaily() && m && bars.length > 210) {
     const { why } = Models[m.type].run(bars, m.params, typeof ctx2y !== 'undefined' ? ctx2y : null);
     const marks = [];
     why.forEach((r, i) => { if (r) { const buy = r.startsWith('Buy'); marks.push({ time: bars[i].time, position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#f87171', shape: buy ? 'arrowUp' : 'arrowDown', text: buy ? 'B' : 'S' }); } });
@@ -235,6 +236,21 @@ function drawIndicators() {
   if (on.rsi) L.push('<span style="color:#a78bfa">RSI14</span>');
   if (on.sig && isDaily() && m) L.push(`<span>Signals: ${esc(m.name)}</span>`);
   $('legend').innerHTML = L.join(' · ');
+}
+
+/* The prediction model learns from 5 years, more than the chart loads, so its arrows are worked out separately */
+async function drawPredictSignals(m) {
+  const sym = chartSym;
+  try {
+    const [ctx, b] = await Promise.all([getCtx('5y'), daily(sym, '5y')]);
+    if (sym !== chartSym || !on.sig || !isDaily() || sigDef(sym) !== m || !bars.length) return;
+    const { why } = Models.predict.run(b, m.params, ctx), day = t => Math.floor(t / 86400), shown = {};
+    bars.forEach(x => { shown[day(x.time)] = x.time; });
+    candles.setMarkers(b.map((x, i) => ({ r: why[i], t: shown[day(x.time)] })).filter(x => x.r && x.t).map(({ r, t }) => {
+      const buy = r.startsWith('Buy');
+      return { time: t, position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#22c55e' : '#f87171', shape: buy ? 'arrowUp' : 'arrowDown', text: buy ? 'B' : 'S' };
+    }));
+  } catch (e) { if (sym === chartSym) candles.setMarkers([]); }
 }
 
 function fitPeriod() {
